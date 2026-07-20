@@ -1,0 +1,103 @@
+@page "/"
+@inject IApiService ApiService
+
+<PageTitle>Maestro de Tipos de Transacción</PageTitle>
+
+<div class="toolbar">
+    <div class="toolbar__search">
+        <svg viewBox="0 0 20 20" fill="none" class="toolbar__search-icon" aria-hidden="true">
+            <circle cx="9" cy="9" r="6.5" stroke="currentColor" stroke-width="1.6" />
+            <path d="M14 14L18 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+        </svg>
+        <input type="text"
+               placeholder="Buscar por descripción o código..."
+               @bind="filtro" @bind:event="oninput" />
+    </div>
+    <span class="toolbar__count">@registrosFiltrados.Count() de @registros.Count registros</span>
+</div>
+
+@if (cargando)
+{
+    <div class="estado estado--cargando">
+        <span class="spinner" aria-hidden="true"></span>
+        Consultando API...
+    </div>
+}
+else if (error is not null)
+{
+    <div class="estado estado--error">
+        <strong>No se pudo consultar la API.</strong>
+        <span>@error</span>
+    </div>
+}
+else if (registros.Count == 0)
+{
+    <div class="estado estado--vacio">La API no devolvió registros.</div>
+}
+else if (!registrosFiltrados.Any())
+{
+    <div class="estado estado--vacio">Ningún registro coincide con "@filtro".</div>
+}
+else
+{
+    <div class="tabla-wrap">
+        <table class="tabla-datos">
+            <thead>
+                <tr>
+                    <th class="col-codigo">Código</th>
+                    <th>Descripción</th>
+                    <th class="col-estado">Estado</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in registrosFiltrados)
+                {
+                    <tr>
+                        <td class="col-codigo"><span class="chip-codigo">@item.Codigo</span></td>
+                        <td>@item.Descripcion</td>
+                        <td class="col-estado">
+                            @if (item.VActiva)
+                            {
+                                <span class="badge badge--activa">Activa</span>
+                            }
+                            else
+                            {
+                                <span class="badge badge--inactiva">Inactiva</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}
+
+@code {
+    private List<RegistroApi> registros = new();
+    private bool cargando = true;
+    private string? error;
+    private string filtro = string.Empty;
+
+    private IEnumerable<RegistroApi> registrosFiltrados =>
+        string.IsNullOrWhiteSpace(filtro)
+            ? registros
+            : registros.Where(r =>
+                r.Descripcion.Contains(filtro, StringComparison.OrdinalIgnoreCase) ||
+                r.Codigo.ToString().Contains(filtro, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            registros = await ApiService.ObtenerRegistrosAsync();
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            cargando = false;
+        }
+    }
+}
